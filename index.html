@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Schach</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: sans-serif; text-align: center; color: #fff; margin: 0; min-height: 100vh;
+         background: linear-gradient(#0b1d3a 0%, #2c4a7a 55%, #dbe9f7 100%); background-attachment: fixed; }
+  h1 { margin: 10px 0; text-shadow: 0 2px 6px #000; }
+
+  /* Winter-Hintergrund */
+  #winter { position: fixed; left: 0; right: 0; bottom: 0; height: 40vh; z-index: 0; pointer-events: none; }
+  #winter svg { width: 100%; height: 100%; }
+  .flocke { position: fixed; top: -10px; color: #fff; z-index: 0; pointer-events: none; animation: fall linear infinite; }
+  @keyframes fall { to { transform: translateY(110vh); } }
+  #inhalt { position: relative; z-index: 1; padding: 10px; }
+
+  .karte { background: rgba(10,20,40,0.65); border-radius: 14px; padding: 12px; margin: 12px auto; max-width: 560px; }
+  .menuknopf { display: block; width: min(80vw, 320px); margin: 12px auto; font-size: 21px; padding: 14px; border-radius: 10px; border: none; color: #fff; cursor: pointer; background: #2e9e4f; }
+  .menuknopf.rot { background: #e8202a; }
+  .menuknopf.grau { background: #666; }
+  .menuknopf.blau { background: #2f7bff; }
+  #hinweis { color: #f6f669; min-height: 24px; }
+  label { display: inline-block; margin: 6px 8px; font-size: 15px; }
+  select, input[type=color] { font-size: 16px; padding: 4px; }
+  input[type=color] { width: 48px; height: 36px; padding: 0; border: 2px solid #fff; border-radius: 6px; vertical-align: middle; }
+  .farbreihe { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0; }
+  .swatch { width: 28px; height: 28px; border-radius: 6px; border: 2px solid #fff6; cursor: pointer; }
+  .swatch.aktiv { border-color: #fff; box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+
+  /* Spiel */
+  #spielbereich { display: none; }
+  #brett { display: grid; width: min(96vw, 600px); margin: 10px auto; border: 3px solid #333; }
+  .feld { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; line-height: 1; }
+  .gewaehlt { box-shadow: inset 0 0 0 4px #1fd35a; }
+  .ziel { box-shadow: inset 0 0 0 4px #ffe600; }
+  #status { font-size: 20px; margin: 10px; text-shadow: 0 2px 4px #000; }
+  .spielknopf { font-size: 16px; padding: 8px 16px; margin: 4px; }
+
+  /* Zeit-Menue */
+  #zeitmenue { display: none; }
+  .zeitraster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; }
+  .zeitknopf { font-size: 20px; padding: 14px; border: none; border-radius: 10px; background: #2f7bff; color: #fff; cursor: pointer; }
+  .zeitknopf.ohne { background: #666; grid-column: span 2; }
+
+  /* Uhren */
+  .uhr { width: min(96vw, 600px); margin: 6px auto; padding: 8px; border-radius: 10px; font-size: 26px; font-weight: bold; background: rgba(10,20,40,0.7); color: #ccc; display: flex; justify-content: space-between; }
+  .uhr.aktiv { background: #1fa34a; color: #fff; }
+  .uhr.knapp { background: #c0392b; color: #fff; }
+
+  /* Feld-Textur und 3D-Look */
+  .feld { background-image: linear-gradient(135deg, rgba(255,255,255,0.28), rgba(0,0,0,0.12)),
+                            repeating-linear-gradient(45deg, rgba(0,0,0,0.035) 0 2px, rgba(255,255,255,0.035) 2px 4px);
+          box-shadow: inset 1px 1px 2px rgba(255,255,255,0.45), inset -1px -1px 2px rgba(0,0,0,0.3); }
+  #brett { box-shadow: 0 10px 22px rgba(0,0,0,0.6), inset 0 0 0 2px #000; border: 8px solid #5b3a1e; border-radius: 6px; }
+  .gewaehlt { box-shadow: inset 0 0 0 4px #1fd35a !important; }
+  .ziel { box-shadow: inset 0 0 0 4px #ffe600 !important; }
+</style>
+</head>
+<body>
+<div id="winter">
+  <svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMax slice">
+    <path d="M0 110 Q 80 70 160 105 T 320 95 T 400 105 L400 160 L0 160 Z" fill="#cfe0f2"/>
+    <path d="M0 135 Q 100 105 200 130 T 400 125 L400 160 L0 160 Z" fill="#f4f9ff"/>
+    <g transform="translate(255,92)">
+      <rect x="0" y="18" width="46" height="30" fill="#8b5a2b"/>
+      <polygon points="-6,20 23,0 52,20" fill="#b03a2e"/>
+      <polygon points="-6,20 23,0 52,20 52,16 23,-4 -6,16" fill="#fff"/>
+      <rect x="18" y="28" width="11" height="20" fill="#4a2c10"/>
+      <rect x="34" y="26" width="8" height="8" fill="#ffe27a"/>
+      <rect x="6" y="26" width="8" height="8" fill="#ffe27a"/>
+    </g>
+    <g fill="#1f6b3a">
+      <polygon points="40,128 60,80 80,128"/><polygon points="44,110 60,66 76,110"/>
+      <polygon points="120,135 138,92 156,135"/><polygon points="124,118 138,78 152,118"/>
+      <polygon points="330,130 348,88 366,130"/><polygon points="334,114 348,74 362,114"/>
+      <polygon points="370,138 384,104 398,138"/>
+    </g>
+    <g fill="#fff">
+      <polygon points="48,100 60,66 72,100" opacity="0.85"/>
+      <polygon points="128,104 138,78 148,104" opacity="0.85"/>
+      <polygon points="338,100 348,74 358,100" opacity="0.85"/>
+    </g>
+    <g fill="#5a3a1a"><rect x="57" y="128" width="6" height="10"/><rect x="135" y="135" width="6" height="9"/><rect x="345" y="130" width="6" height="9"/></g>
+  </svg>
+</div>
+
+<div id="inhalt">
+<h1>Mini Schach</h1>
+
+<div id="menue">
+  <div class="karte">
+    <button class="menuknopf" onclick="startLokal('normal')">Normal 8 x 8</button>
+    <button class="menuknopf blau" onclick="startLokal('lang')">Mini 8 x 5</button>
+    <button class="menuknopf blau" onclick="startLokal('klein')">Mini 5 x 5</button>
+    <button class="menuknopf rot" onclick="bald('Host Game')">Host Game</button>
+    <button class="menuknopf grau" onclick="bald('Join Game')">Join Game</button>
+    <div id="hinweis"></div>
+  </div>
+
+  <div class="karte">
+    <b>Deine Figuren (unten)</b>
+    <div class="farbreihe" id="farbenSpieler1"></div>
+    <b>Gegner-Figuren (oben)</b>
+    <div class="farbreihe" id="farbenSpieler2"></div>
+  </div>
+
+  <div class="karte">
+    <b>Brett: Feld 1 (hell)</b>
+    <div class="farbreihe" id="farbenFeld1"></div>
+    <b>Brett: Feld 2 (dunkler)</b>
+    <div class="farbreihe" id="farbenFeld2"></div>
+    <label>Eigene Farbe Feld 1: <input type="color" id="eigen1" value="#f0d9b5"></label>
+    <label>Eigene Farbe Feld 2: <input type="color" id="eigen2" value="#b58863"></label>
+  </div>
+
+  <div class="karte">
+    <label>Figuren-Stil:
+      <select id="stilWahl">
+        <option value="normal">Normal</option>
+        <option value="dick">Dick (gut für Handy)</option>
+        <option value="gross">Extra groß</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div id="zeitmenue">
+  <div class="karte">
+    <h2 id="zeitTitel">Bedenkzeit wählen</h2>
+    <div class="zeitraster">
+      <button class="zeitknopf" onclick="startMitZeit(60)">1 Minute</button>
+      <button class="zeitknopf" onclick="startMitZeit(120)">2 Minuten</button>
+      <button class="zeitknopf" onclick="startMitZeit(300)">5 Minuten</button>
+      <button class="zeitknopf" onclick="startMitZeit(600)">10 Minuten</button>
+      <button class="zeitknopf" onclick="startMitZeit(900)">15 Minuten</button>
+      <button class="zeitknopf" onclick="startMitZeit(1200)">20 Minuten</button>
+      <button class="zeitknopf" onclick="startMitZeit(1800)">30 Minuten</button>
+      <button class="zeitknopf" onclick="startMitZeit(3600)">1 Stunde</button>
+      <button class="zeitknopf ohne" onclick="startMitZeit(0)">Ohne Zeit</button>
+    </div>
+    <button class="spielknopf" onclick="zumMenue()">Zurück</button>
+  </div>
+</div>
+
+<div id="spielbereich">
+  <div id="status"></div>
+  <div class="uhr" id="uhrGegner"><span>Gegner (oben)</span><span id="zeitGegner">--:--</span></div>
+  <div id="brett"></div>
+  <div class="uhr" id="uhrDu"><span>Du (unten)</span><span id="zeitDu">--:--</span></div>
+  <button class="spielknopf" onclick="neustart()">Neues Spiel</button>
+  <button class="spielknopf" onclick="zumMenue()">Zum Menü</button>
+</div>
+</div>
+
+<script>
+// 20 Farben zur Auswahl (Figuren und Brett)
+const FARBEN = ['#2f7bff','#e8202a','#1f9d3a','#ff3fa4','#ff8a00','#8a2be2','#00bcd4','#ffd700',
+                '#111111','#ffffff','#8b4513','#808080','#00ff7f','#ff69b4','#4169e1','#dc143c',
+                '#20b2aa','#ff6347','#9370db','#7cfc00'];
+const HELLE_FELDER = ['#f0d9b5','#e3f6ea','#e6f2ff','#ffe8f1','#f2f2f2','#fff3c4','#e8e0ff','#d8f3ff'];
+const DUNKLE_FELDER = ['#b58863','#b7e4c7','#bcd9f5','#f7c5d9','#d4d4d4','#f2d675','#c5b8f0','#9fd8ee'];
+
+let wahl = { s1: '#2f7bff', s2: '#e8202a', f1: '#f0d9b5', f2: '#b58863' };
+
+function baueFarben(id, liste, schluessel) {
+  const box = document.getElementById(id);
+  box.innerHTML = '';
+  liste.forEach(f => {
+    const d = document.createElement('div');
+    d.className = 'swatch' + (wahl[schluessel] === f ? ' aktiv' : '');
+    d.style.background = f;
+    d.onclick = () => { wahl[schluessel] = f; baueAlleFarben(); };
+    box.appendChild(d);
+  });
+}
+function baueAlleFarben() {
+  baueFarben('farbenSpieler1', FARBEN, 's1');
+  baueFarben('farbenSpieler2', FARBEN, 's2');
+  baueFarben('farbenFeld1', HELLE_FELDER.concat(FARBEN), 'f1');
+  baueFarben('farbenFeld2', DUNKLE_FELDER.concat(FARBEN), 'f2');
+}
+document.getElementById('eigen1').oninput = e => { wahl.f1 = e.target.value; baueAlleFarben(); };
+document.getElementById('eigen2').oninput = e => { wahl.f2 = e.target.value; baueAlleFarben(); };
+baueAlleFarben();
+
+// Schnee
+for (let i = 0; i < 30; i++) {
+  const s = document.createElement('div');
+  s.className = 'flocke';
+  s.textContent = '❄';
+  s.style.left = (Math.random() * 100) + 'vw';
+  s.style.fontSize = (10 + Math.random() * 14) + 'px';
+  s.style.opacity = 0.5 + Math.random() * 0.5;
+  s.style.animationDuration = (6 + Math.random() * 10) + 's';
+  s.style.animationDelay = (-Math.random() * 12) + 's';
+  document.body.appendChild(s);
+}
+
+// Figuren: Textzeichen erzwingen (kein Emoji)
+const V = '\uFE0E';
+const SYMBOLE = { K:'♚'+V, D:'♛'+V, T:'♜'+V, L:'♝'+V, S:'♞'+V, B:'♟'+V };
+
+let SPALTEN = 8, REIHEN = 5;
+let feld, dran, gewaehlt, ziele, modus = 'normal';
+
+function leeresBrett() {
+  feld = [];
+  for (let r = 0; r < REIHEN; r++) feld.push(Array(SPALTEN).fill(null));
+}
+
+// Spieler 'w' steht unten (du), 's' steht oben (Gegner)
+function aufbau() {
+  if (modus === 'normal') {
+    SPALTEN = 8; REIHEN = 8;
+    leeresBrett();
+    const hinten = ['T','S','L','D','K','L','S','T'];
+    for (let c = 0; c < 8; c++) {
+      feld[0][c] = 's' + hinten[c]; feld[1][c] = 'sB';
+      feld[6][c] = 'wB';            feld[7][c] = 'w' + hinten[c];
+    }
+  } else if (modus === 'lang') {
+    SPALTEN = 8; REIHEN = 5;
+    leeresBrett();
+    const hinten = ['T','S','L','D','K','L','S','T'];
+    for (let c = 0; c < 8; c++) {
+      feld[0][c] = 's' + hinten[c]; feld[1][c] = 'sB';
+      feld[3][c] = 'wB';            feld[4][c] = 'w' + hinten[c];
+    }
+  } else {
+    SPALTEN = 5; REIHEN = 5;
+    leeresBrett();
+    const hinten = ['T','S','L','D','K'];
+    for (let c = 0; c < 5; c++) {
+      feld[0][c] = 's' + hinten[c]; feld[1][c] = 'sB';
+      feld[3][c] = 'wB';            feld[4][c] = 'w' + hinten[c];
+    }
+  }
+}
+
+// Uhren
+let gewaehlteZeit = 0, zeitDu = 0, zeitGegner = 0, uhrTimer = null, spielAus = false;
+
+function formatZeit(s) {
+  s = Math.max(0, Math.ceil(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sek = s % 60;
+  const zz = n => (n < 10 ? '0' : '') + n;
+  return (h > 0 ? h + ':' + zz(m) : zz(m)) + ':' + zz(sek);
+}
+function zeigeUhren() {
+  const ohne = gewaehlteZeit === 0;
+  document.getElementById('uhrDu').style.display = ohne ? 'none' : 'flex';
+  document.getElementById('uhrGegner').style.display = ohne ? 'none' : 'flex';
+  if (ohne) return;
+  document.getElementById('zeitDu').textContent = formatZeit(zeitDu);
+  document.getElementById('zeitGegner').textContent = formatZeit(zeitGegner);
+  const uDu = document.getElementById('uhrDu'), uG = document.getElementById('uhrGegner');
+  uDu.className = 'uhr' + (dran === 'w' ? ' aktiv' : '') + (dran === 'w' && zeitDu < 30 ? ' knapp' : '');
+  uG.className = 'uhr' + (dran === 's' ? ' aktiv' : '') + (dran === 's' && zeitGegner < 30 ? ' knapp' : '');
+}
+function startUhr() {
+  clearInterval(uhrTimer);
+  if (gewaehlteZeit === 0) return;
+  uhrTimer = setInterval(() => {
+    if (!dran || spielAus) return;
+    if (dran === 'w') zeitDu -= 0.25; else zeitGegner -= 0.25;
+    if (zeitDu <= 0 || zeitGegner <= 0) {
+      const verlierer = zeitDu <= 0 ? 'w' : 's';
+      zeitDu = Math.max(0, zeitDu); zeitGegner = Math.max(0, zeitGegner);
+      dran = null; spielAus = true;
+      clearInterval(uhrTimer);
+      zeigeUhren();
+      zeichne('Zeit abgelaufen! ' + spielerName(verlierer === 'w' ? 's' : 'w') + ' hat gewonnen!');
+      return;
+    }
+    zeigeUhren();
+  }, 250);
+}
+
+function neustart() {
+  aufbau(); dran = 'w'; gewaehlt = null; ziele = []; spielAus = false;
+  zeitDu = gewaehlteZeit; zeitGegner = gewaehlteZeit;
+  zeichne(); startUhr();
+}
+
+// Schritt 1: Modus waehlen, dann kommt das Zeit-Menue
+function startLokal(art) {
+  modus = art;
+  document.getElementById('menue').style.display = 'none';
+  document.getElementById('zeitmenue').style.display = 'block';
+}
+// Schritt 2: Zeit waehlen, dann geht es aufs Brett
+function startMitZeit(sekunden) {
+  gewaehlteZeit = sekunden;
+  document.getElementById('zeitmenue').style.display = 'none';
+  document.getElementById('spielbereich').style.display = 'block';
+  neustart();
+}
+function zumMenue() {
+  clearInterval(uhrTimer);
+  document.getElementById('spielbereich').style.display = 'none';
+  document.getElementById('zeitmenue').style.display = 'none';
+  document.getElementById('menue').style.display = 'block';
+  document.getElementById('hinweis').textContent = '';
+}
+function bald(name) { document.getElementById('hinweis').textContent = name + ' kommt bald!'; }
+
+function imBrett(r, c) { return r >= 0 && r < REIHEN && c >= 0 && c < SPALTEN; }
+
+function zuege(r, c) {
+  const fig = feld[r][c];
+  if (!fig) return [];
+  const farbe = fig[0], typ = fig[1];
+  const res = [];
+  const frei = (a, b) => imBrett(a, b) && feld[a][b] === null;
+  const gegner = (a, b) => imBrett(a, b) && feld[a][b] && feld[a][b][0] !== farbe;
+  const gehe = (dr, dc, weit) => {
+    let a = r + dr, b = c + dc;
+    while (imBrett(a, b)) {
+      if (feld[a][b] === null) res.push([a, b]);
+      else { if (gegner(a, b)) res.push([a, b]); break; }
+      if (!weit) break;
+      a += dr; b += dc;
+    }
+  };
+  if (typ === 'B') {
+    const richtung = farbe === 'w' ? -1 : 1;
+    const startReihe = farbe === 'w' ? REIHEN - 2 : 1;
+    if (frei(r + richtung, c)) {
+      res.push([r + richtung, c]);
+      // Doppelschritt nur auf dem normalen 8 x 8 Brett
+      if (modus === 'normal' && r === startReihe && frei(r + 2 * richtung, c)) res.push([r + 2 * richtung, c]);
+    }
+    if (gegner(r + richtung, c - 1)) res.push([r + richtung, c - 1]);
+    if (gegner(r + richtung, c + 1)) res.push([r + richtung, c + 1]);
+  }
+  if (typ === 'T' || typ === 'D') [[1,0],[-1,0],[0,1],[0,-1]].forEach(d => gehe(d[0], d[1], true));
+  if (typ === 'L' || typ === 'D') [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(d => gehe(d[0], d[1], true));
+  if (typ === 'K') [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].forEach(d => gehe(d[0], d[1], false));
+  if (typ === 'S') [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]].forEach(d => gehe(d[0], d[1], false));
+  return res;
+}
+
+function spielerName(farbe) { return farbe === 'w' ? 'Du (unten)' : 'Gegner (oben)'; }
+
+function klick(r, c) {
+  if (gewaehlt && ziele.some(z => z[0] === r && z[1] === c)) {
+    const geschlagen = feld[r][c];
+    feld[r][c] = feld[gewaehlt[0]][gewaehlt[1]];
+    feld[gewaehlt[0]][gewaehlt[1]] = null;
+    if (feld[r][c][1] === 'B' && (r === 0 || r === REIHEN - 1)) feld[r][c] = feld[r][c][0] + 'D';
+    gewaehlt = null; ziele = [];
+    if (geschlagen && geschlagen[1] === 'K') {
+      const sieger = dran;
+      dran = null; spielAus = true;
+      clearInterval(uhrTimer);
+      zeigeUhren();
+      zeichne(spielerName(sieger) + ' hat gewonnen!');
+      return;
+    }
+    dran = dran === 'w' ? 's' : 'w';
+    zeichne();
+    return;
+  }
+  if (dran && feld[r][c] && feld[r][c][0] === dran) {
+    gewaehlt = [r, c];
+    ziele = zuege(r, c);
+  } else { gewaehlt = null; ziele = []; }
+  zeichne();
+}
+
+function zeichne(nachricht) {
+  const brett = document.getElementById('brett');
+  brett.style.gridTemplateColumns = 'repeat(' + SPALTEN + ', 1fr)';
+  brett.innerHTML = '';
+  const stil = document.getElementById('stilWahl').value;
+  const groesse = stil === 'gross' ? 'min(' + (88 / SPALTEN) + 'vw, 80px)' : 'min(' + (72 / SPALTEN) + 'vw, 64px)';
+  for (let r = 0; r < REIHEN; r++) {
+    for (let c = 0; c < SPALTEN; c++) {
+      const d = document.createElement('div');
+      d.className = 'feld';
+      d.style.background = (r + c) % 2 === 0 ? wahl.f1 : wahl.f2;
+      if (gewaehlt && gewaehlt[0] === r && gewaehlt[1] === c) d.classList.add('gewaehlt');
+      if (ziele.some(z => z[0] === r && z[1] === c)) d.classList.add('ziel');
+      if (feld[r][c]) {
+        const f = feld[r][c];
+        d.textContent = SYMBOLE[f[1]];
+        d.style.fontSize = groesse;
+        d.style.color = f[0] === 'w' ? wahl.s1 : wahl.s2;
+        d.style.filter = 'drop-shadow(0 2px 1px rgba(255,255,255,0.55)) drop-shadow(0 4px 3px rgba(0,0,0,0.6))';
+        // Schwarzer Rand und Schatten, damit die Figuren auf jedem Feld gut zu sehen sind
+        d.style.webkitTextStroke = (stil === 'normal' ? '1.5px' : '2.5px') + ' #000';
+        d.style.paintOrder = 'stroke fill';
+        d.style.fontWeight = '900';
+        d.style.textShadow = '2px 3px 3px rgba(0,0,0,0.55)';
+      }
+      d.onclick = () => klick(r, c);
+      brett.appendChild(d);
+    }
+  }
+  document.getElementById('status').textContent = nachricht || (spielerName(dran) + ' ist dran');
+  zeigeUhren();
+}
+</script>
+</body>
+</html>
